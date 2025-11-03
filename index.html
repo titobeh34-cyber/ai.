@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام تحليل البيانات</title>
+    <!-- استيراد خطوط: واحد للتقنية وواحد للعربية -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <!-- إضافة مكتبة الموسيقى Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    
+    <style>
+        /* إعدادات أساسية للصفحة */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* لإخفاء أي سكرول */
+            /* استخدام الخط التقني كافتراضي */
+            font-family: 'Share Tech Mono', 'Cairo', monospace, sans-serif;
+            background: #000; /* خلفية سوداء صريحة */
+        }
+
+        /* كانفاس خلفية المطر الرقمي */
+        #rain-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0; /* خلف كل العناصر */
+        }
+
+        /* حاوية زر البداية */
+        #start-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100%;
+            position: absolute;
+            z-index: 10;
+        }
+
+        /* زر البداية */
+        #start-button {
+            font-family: 'Cairo', sans-serif;
+            font-size: 1.5rem;
+            color: #fff;
+            background: #0a0a1a;
+            border: 2px solid #00ffc3;
+            padding: 15px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(0, 255, 195, 0.5);
+            transition: all 0.3s ease;
+        }
+        #start-button:hover {
+            background: #00ffc3;
+            color: #000;
+            box-shadow: 0 0 25px rgba(0, 255, 195, 0.8);
+        }
+
+
+        /* الحاوية الرئيسية لتوسيط الرسالة (مخفية في البداية) */
+        .message-container {
+            position: absolute; 
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1; /* فوق الكانفاس */
+            display: none; /* يتم إظهاره بعد الضغط على الزر */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center; 
+            height: 100vh; /* ملء الشاشة */
+            padding: 20px;
+            box-sizing: border-box; 
+            pointer-events: none; 
+        }
+
+        /* الرسالة النصية */
+        h1 {
+            font-size: 2.5rem; /* حجم خط مناسب */
+            font-weight: 400; /* الخط التقني لا يحتاج وزن ثقيل */
+            margin: 0;
+            color: #00ffc3; /* لون أخضر سيبراني (Cyber Green) */
+            text-shadow: 0 0 10px rgba(0, 255, 195, 0.7);
+            text-align: center;
+            white-space: pre-wrap; /* للحفاظ على مسافات العرض */
+            transition: color 2s ease-in-out, text-shadow 2s ease-in-out; 
+        }
+        
+        /* الرسالة النهائية (رسالة الحب) */
+        h1.final-message {
+            color: #ff4d4d; /* لون أحمر للرسالة النهائية */
+            text-shadow: 0 0 15px rgba(255, 77, 77, 0.8), 0 0 25px rgba(255, 77, 77, 0.5);
+            font-size: 3rem;
+            animation: pulseFinal 1.5s infinite ease-in-out;
+        }
+        
+        /* لون الخط الرومانسي (الأبيض الساطع) */
+        h1.romantic-text {
+            color: #ffffff; /* أبيض ساطع */
+            text-shadow: 0 0 10px rgba(255, 128, 128, 0.9), 0 0 20px rgba(255, 0, 100, 0.7); /* ظل أحمر/وردي قوي */
+        }
+        
+        h1.final-message.romantic-text {
+             color: #ffffff; /* أبيض ساطع */
+             text-shadow: 0 0 15px rgba(255, 77, 77, 0.8), 0 0 25px rgba(255, 77, 77, 0.5);
+             animation: pulseFinal 1.5s infinite ease-in-out;
+        }
+
+
+        /* مؤشر الكتابة */
+        .cursor {
+            display: inline-block;
+            width: 15px;
+            height: 2.5rem; /* نفس ارتفاع الخط */
+            background-color: #00ffc3;
+            animation: blink 0.7s infinite;
+            margin-right: 8px; /* لضبطه مع الخط العربي */
+            vertical-align: middle;
+            transition: background-color 2s ease-in-out; 
+        }
+        
+        .cursor.final-message {
+             background-color: #ff4d4d;
+             height: 3rem; /* مطابق لحجم الخط النهائي */
+        }
+        
+        /* مؤشر الكتابة الرومانسي (الأبيض) */
+        .cursor.romantic-text {
+            background-color: #ffffff;
+        }
+        
+        .cursor.final-message.romantic-text {
+            background-color: #ff4d4d;
+        }
+
+        
+        /* أنيميشن وميض المؤشر */
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        
+        /* أنيميشن نبض الرسالة النهائية */
+        @keyframes pulseFinal {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+
+        /* التوافق مع الشاشات الصغيرة (الموبايل) */
+        @media (max-width: 600px) {
+            h1 {
+                font-size: 1.5rem; /* تصغير حجم الخط */
+            }
+            .cursor {
+                height: 1.5rem;
+                width: 10px;
+            }
+            h1.final-message {
+                font-size: 2.2rem;
+            }
+             .cursor.final-message {
+                height: 2.2rem;
+             }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- كانفاس لرسم خلفية المطر الرقمي -->
+    <canvas id="rain-canvas"></canvas>
+
+    <!-- زر البداية (لضمان تشغيل الصوت) -->
+    <div id="start-container">
+        <button id="start-button">اضغط للبدء</button>
+    </div>
+
+    <!-- حاوية الرسالة النصية (فوق المشهد) -->
+    <div class="message-container" id="message-container">
+        <h1><span id="message-text"></span><span class="cursor" id="cursor"></span></h1>
+    </div>
+
+    <script>
+        // --- القسم الأول: كود خلفية المطر الرقمي ---
+        
+        const canvas = document.getElementById('rain-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let columns = Math.floor(canvas.width / 20); // 20 هو حجم الخط
+        let drops = [];
+        for (let i = 0; i < columns; i++) {
+            drops[i] = 1;
+        }
+
+        let isRomanticRain = false; // flag للتحكم في نوع المطر
+
+        function drawRain() {
+            // خلفية شبه شفافة لعمل تأثير الذيل
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.font = '20px Share Tech Mono';
+            
+            for (let i = 0; i < drops.length; i++) {
+                let text;
+                if (isRomanticRain) {
+                    // الوضع الرومانسي: قلوب ونادراً 0 أو 1
+                    ctx.fillStyle = 'rgba(255, 0, 100, 0.8)'; // لون أحمر/وردي
+                    text = (Math.random() < 0.95) ? '❤️' : (Math.random() > 0.5 ? '1' : '0');
+                } else {
+                    // الوضع التقني: 0 و 1
+                    ctx.fillStyle = 'rgba(0, 255, 195, 0.8)'; // لون أخضر سيبراني
+                    text = Math.random() > 0.5 ? '1' : '0';
+                }
+                
+                let x = i * 20;
+                let y = drops[i] * 20;
+                ctx.fillText(text, x, y);
+
+                if (y > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+        }
+        
+        let rainInterval = setInterval(drawRain, 50); // سرعة المطر
+
+        // مستمع حدث تغيير حجم الشاشة
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            columns = Math.floor(canvas.width / 20);
+            drops = [];
+            for (let i = 0; i < columns; i++) {
+                drops[i] = 1;
+            }
+        });
+
+
+        // --- القسم الثاني: كود تسلسل كتابة الرسالة ---
+        const messageTextEl = document.getElementById('message-text');
+        const h1El = document.querySelector('h1');
+        const cursorEl = document.getElementById('cursor');
+        const bodyEl = document.body; 
+        
+        const startContainer = document.getElementById('start-container');
+        const messageContainer = document.getElementById('message-container');
+        
+        let romanticMode = false; 
+        let isMusicPlaying = false; 
+        let synth; 
+
+        // --- الرسائل الجديدة بنظام الـ AI Project ---
+        const messages = [
+            { text: "SYSTEM BOOT: AI Core v2.5 ... ONLINE", delay: 1500 },
+            { text: "جاري تحميل الشبكة العصبية...", delay: 2000 },
+            { text: "بدء تحليل تدفقات البيانات...", delay: 1500 },
+            { text: "Processing 10.5 TB of project data...", delay: 2500 },
+            { text: "فحص تكامل البيانات... [OK]", delay: 2000 },
+            { text: "...WARNING: رصد نمط بيانات شديد التوهج", delay: 2000 },
+            { text: "عزل المتغير... المصدر: 'A.S.M.A.A'", delay: 3000 },
+            { text: "تحليل المتغير... هذا ليس مجرد بيانات، هذا قلبي", delay: 2500, switchMode: true }, // هنا يتم تغيير الخلفية
+            { text: "يا نوراً يملأُ هذا الكونَ سحراً", delay: 3000 },
+            { text: "يا اسماً.. فاقَ في الحسنِ البدورَ", delay: 3000 },
+            { text: "وجدتكِ في قلبي.. يا كلَّ الشعورِ", delay: 3500 },
+            { text: "تحليل... هذه البيانات هي روح المشروع.", delay: 3000 },
+            { text: "استنتاج: النظام لا يعمل بدون هذا النبض.", delay: 3500 },
+            { text: "يا من نبض قلبي بحبها اتمناكي في كل سجده سجدتها ف والله انتي صديقت الروح ورفيقتي لأخر العمر ❤️🙏", delay: 99999, final: true }
+        ];
+
+
+        let messageIndex = 0;
+
+        // دالة تشغيل الموسيقى الهادئة (لحن شرقي)
+        function startMusic() {
+            // Tone.start(); // تم استدعاؤه بالفعل عند الضغط
+            synth = new Tone.Synth({
+                oscillator: { type: 'sine' }, // نوع صوت ناعم
+                envelope: { attack: 0.1, decay: 0.2, sustain: 0.3, release: 0.5 }
+            }).toDestination();
+            synth.volume.value = -18; // صوت هادئ (أعلى قليلاً من قبل)
+
+            // لحن بمقام شرقي (Harmonic Minor)
+            const melody = ['E4', 'F4', 'G#4', 'A4', 'B4', 'A4', 'G#4', 'F4'];
+            
+            const loop = new Tone.Sequence((time, note) => {
+                synth.triggerAttackRelease(note, '8n', time);
+            }, melody, '2m'); // تشغيل اللوب كل مقياسين
+
+            Tone.Transport.bpm.value = 90; // سرعة معتدلة
+            Tone.Transport.start();
+            loop.start(0);
+        }
+
+        function typeMessage(messageObj) {
+            let charIndex = 0;
+            const text = messageObj.text;
+            messageTextEl.textContent = ''; 
+            
+            // تفعيل الوضع الرومانسي عند الرسالة المحددة
+            if (messageObj.switchMode) {
+                romanticMode = true;
+                isRomanticRain = true; // تغيير خلفية المطر للقلوب
+            }
+            
+            // تطبيق كلاس الرسالة النهائية
+            if (messageObj.final) {
+                h1El.classList.add('final-message');
+                cursorEl.classList.add('final-message');
+            } else {
+                h1El.classList.remove('final-message');
+                cursorEl.classList.remove('final-message');
+            }
+            
+            // تغيير الخلفية والألوان (والبقاء عليها)
+            if (romanticMode) {
+                // تغيير لون النص والمؤشر للأبيض الساطع
+                h1El.classList.add('romantic-text');
+                cursorEl.classList.add('romantic-text');
+
+
+                // تشغيل الموسيقى (مرة واحدة فقط)
+                if (!isMusicPlaying) {
+                    startMusic();
+                    isMusicPlaying = true;
+                }
+
+            } else {
+                // هذا الجزء سيعمل فقط مع الرسائل الأولى
+                 h1El.classList.remove('romantic-text');
+                 cursorEl.classList.remove('romantic-text');
+            }
+
+
+            function typeChar() {
+                if (charIndex < text.length) {
+                    messageTextEl.textContent += text.charAt(charIndex);
+                    charIndex++;
+                    setTimeout(typeChar, 100); 
+                } else {
+                    if (messageIndex < messages.length - 1) {
+                        setTimeout(nextMessage, messageObj.delay);
+                    } else {
+                        cursorEl.style.display = 'none';
+                    }
+                }
+            }
+            typeChar();
+        }
+
+        function nextMessage() {
+            messageIndex++;
+            if (messageIndex < messages.length) {
+                typeMessage(messages[messageIndex]);
+            }
+        }
+
+        // --- تشغيل كل شيء ---
+        
+        // 1. الاستماع لزر البداية
+        document.getElementById('start-button').addEventListener('click', async () => {
+            // أهم خطوة: تفعيل الصوت أولاً
+            await Tone.start();
+            
+            // إخفاء زر البداية وإظهار حاوية الرسائل
+            startContainer.style.display = 'none';
+            messageContainer.style.display = 'flex';
+            
+            // 2. بدء كتابة الرسائل
+            typeMessage(messages[0]);
+        });
+    </script>
+
+</body>
+</html>
+
